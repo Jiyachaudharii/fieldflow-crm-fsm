@@ -1,0 +1,116 @@
+erDiagram
+    USERS ||--o| TECHNICIANS : "has profile"
+    USERS ||--o{ INTERACTIONS : "logs"
+    USERS |o--o{ LEADS : "owns"
+    USERS |o--o{ CUSTOMERS : "created"
+    USERS |o--o{ SERVICE_REQUESTS : "created"
+    USERS |o--o{ WORK_ORDERS : "created"
+    USERS |o--o{ APPOINTMENTS : "booked"
+    CUSTOMERS ||--o{ SERVICE_REQUESTS : "submits"
+    CUSTOMERS ||--o{ INTERACTIONS : "has"
+    CUSTOMERS |o--o{ LEADS : "converted from"
+    SERVICE_REQUESTS ||--o{ WORK_ORDERS : "generates"
+    TECHNICIANS |o--o{ WORK_ORDERS : "assigned"
+    WORK_ORDERS ||--o{ APPOINTMENTS : "has visits"
+    TECHNICIANS ||--o{ APPOINTMENTS : "attends"
+    WORK_ORDERS ||--o| SERVICE_HISTORY : "completed as"
+    TECHNICIANS ||--o{ SERVICE_HISTORY : "performed"
+    WORK_ORDERS ||--o{ STATUS_AUDIT : "audited by"
+
+    USERS {
+        NUMBER user_id PK
+        VARCHAR2 full_name
+        VARCHAR2 email UK
+        VARCHAR2 password_hash
+        VARCHAR2 user_role "ADMIN, DISPATCHER, TECHNICIAN"
+        CHAR is_active
+        TIMESTAMP last_login_at
+    }
+    CUSTOMERS {
+        NUMBER customer_id PK
+        VARCHAR2 customer_name
+        VARCHAR2 customer_type
+        VARCHAR2 contact_name
+        VARCHAR2 email UK
+        VARCHAR2 phone
+        VARCHAR2 address_line
+        VARCHAR2 city
+        CHAR state_code
+        VARCHAR2 postal_code
+        NUMBER created_by FK
+    }
+    LEADS {
+        NUMBER lead_id PK
+        VARCHAR2 contact_name
+        VARCHAR2 company_name
+        VARCHAR2 source
+        VARCHAR2 status
+        NUMBER estimated_value
+        NUMBER owner_user_id FK
+        NUMBER customer_id FK
+    }
+    INTERACTIONS {
+        NUMBER interaction_id PK
+        NUMBER customer_id FK
+        NUMBER user_id FK
+        VARCHAR2 interaction_type
+        VARCHAR2 subject
+        TIMESTAMP interaction_at
+    }
+    TECHNICIANS {
+        NUMBER technician_id PK
+        NUMBER user_id FK,UK
+        VARCHAR2 specialization
+        VARCHAR2 skill_level
+        NUMBER hourly_rate
+        VARCHAR2 availability
+        DATE hire_date
+    }
+    SERVICE_REQUESTS {
+        NUMBER request_id PK
+        NUMBER customer_id FK
+        VARCHAR2 title
+        VARCHAR2 description
+        VARCHAR2 priority "LOW..CRITICAL"
+        VARCHAR2 status
+        VARCHAR2 channel
+        NUMBER created_by FK
+        TIMESTAMP resolved_at
+    }
+    WORK_ORDERS {
+        NUMBER work_order_id PK
+        NUMBER request_id FK
+        NUMBER technician_id FK
+        VARCHAR2 status
+        NUMBER estimated_cost
+        NUMBER actual_cost
+        NUMBER labor_hours
+        NUMBER created_by FK
+        TIMESTAMP completed_at
+    }
+    APPOINTMENTS {
+        NUMBER appointment_id PK
+        NUMBER work_order_id FK
+        NUMBER technician_id FK
+        TIMESTAMP scheduled_start
+        TIMESTAMP scheduled_end
+        VARCHAR2 status
+        NUMBER created_by FK
+    }
+    SERVICE_HISTORY {
+        NUMBER history_id PK
+        NUMBER work_order_id FK,UK
+        NUMBER technician_id FK
+        VARCHAR2 work_summary
+        NUMBER final_cost
+        NUMBER customer_rating
+        TIMESTAMP completed_at
+    }
+    STATUS_AUDIT {
+        NUMBER audit_id PK
+        NUMBER work_order_id FK
+        VARCHAR2 old_status
+        VARCHAR2 new_status
+        VARCHAR2 changed_by
+        TIMESTAMP changed_at
+    }
