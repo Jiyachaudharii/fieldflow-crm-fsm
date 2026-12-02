@@ -15,6 +15,6 @@ It's tested with 36 PL/SQL tests and 28 integration tests, including the full re
 
 Stack: Oracle Database 23ai · SQL · PL/SQL · Python · Flask · Bootstrap · Chart.js
 
-Code and screenshots: https://github.com/<account>/fieldflow-crm-fsm
+Code and screenshots: https://github.com/Jiyachaudharii/fieldflow-crm-fsm
 
 #OracleDatabase #PLSQL #Python #Flask #DatabaseDesign #FullStackDevelopment #SoftwareEngineering

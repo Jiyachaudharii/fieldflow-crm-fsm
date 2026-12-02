@@ -133,7 +133,7 @@ Scripts live in [`database/`](database) and run in order:
 
 ### 1. Clone and install
 ```bash
-git clone https://github.com/<your-account>/fieldflow-crm-fsm.git
+git clone https://github.com/Jiyachaudharii/fieldflow-crm-fsm.git
 cd fieldflow-crm-fsm
 python3 -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -r requirements.txt

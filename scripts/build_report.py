@@ -177,7 +177,7 @@ for line in ("[Team member 1 name]", "[Team member 2 name]", "[Team member 3 nam
              "[Course code and section]", "[Instructor name]", "[University name]", "December 2026"):
     para(line, align=WD_ALIGN_PARAGRAPH.CENTER, space_after=0)
 para("")
-para("Source code: https://github.com/[account]/fieldflow-crm-fsm", align=WD_ALIGN_PARAGRAPH.CENTER, size=11)
+para("Source code: https://github.com/Jiyachaudharii/fieldflow-crm-fsm", align=WD_ALIGN_PARAGRAPH.CENTER, size=11)
 
 # Body in its own section so page numbering starts at 1
 body = doc.add_section(WD_SECTION.NEW_PAGE)
