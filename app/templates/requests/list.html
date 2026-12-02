@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import status_badge, priority_badge, pagination, empty_state %}
+{% block title %}Service Requests{% endblock %}
+{% block page_sub %}<p class="ff-page-sub">Problems reported by customers. Convert a request into a work order to dispatch it.</p>{% endblock %}
+{% block actions %}<a href="{{ url_for('requests.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i>New request</a>{% endblock %}
+
+{% block content %}
+{% set active_count = (counts.get('OPEN', 0) + counts.get('IN_PROGRESS', 0)) %}
+<div class="d-flex flex-wrap gap-2 mb-3">
+  <div class="ff-tabs">
+    <a href="{{ url_for('requests.index', status='ACTIVE', priority=priority, q=q) }}" class="{{ 'active' if status == 'ACTIVE' }}">Active<span class="count">{{ active_count }}</span></a>
+    {% for s in statuses %}
+      <a href="{{ url_for('requests.index', status=s, priority=priority, q=q) }}" class="{{ 'active' if status == s }}">{{ s|label }}<span class="count">{{ counts.get(s, 0) }}</span></a>
+    {% endfor %}
+    <a href="{{ url_for('requests.index', status='ALL', priority=priority, q=q) }}" class="{{ 'active' if status == 'ALL' }}">All</a>
+  </div>
+</div>
+
+<div class="ff-card">
+  <div class="ff-card-header">
+    <form class="ff-filterbar" method="get">
+      <input type="hidden" name="status" value="{{ status }}">
+      <div class="ff-search"><i class="bi bi-search"></i><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search title or customer" aria-label="Search"></div>
+      <select class="form-select" name="priority" data-autosubmit aria-label="Priority">
+        <option value="">Any priority</option>
+        {% for p in priorities %}<option value="{{ p }}" {{ 'selected' if priority == p }}>{{ p|label }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-light" type="submit">Search</button>
+    </form>
+  </div>
+  {% if page.items %}
+  <div class="table-responsive">
+    <table class="table ff-table">
+      <thead><tr><th>Request</th><th>Customer</th><th>Priority</th><th>Status</th><th>Work order</th><th>Opened</th></tr></thead>
+      <tbody>
+      {% for r in page.items %}
+        <tr data-href="{{ url_for('requests.detail', request_id=r.request_id) }}">
+          <td><div class="cell-title">{{ r.title }}</div><div class="cell-sub">SR-{{ r.request_id }} · via {{ r.channel|label }}</div></td>
+          <td>{{ r.customer_name }}</td>
+          <td>{{ priority_badge(r.priority) }}</td>
+          <td>{{ status_badge(r.status) }}</td>
+          <td>{% if r.work_order_id %}<a href="{{ url_for('work_orders.detail', work_order_id=r.work_order_id) }}">WO-{{ '%05d' % r.work_order_id }}</a>{% elif r.status == 'OPEN' %}<span class="text-danger small fw-semibold">Needs work order</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+          <td class="small text-muted text-nowrap">{{ r.created_at|ago }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="ff-card-footer">{{ pagination(page, 'requests.index', {'status': status, 'priority': priority, 'q': q}) }}</div>
+  {% else %}
+    {{ empty_state('inbox', 'No service requests here', 'Nothing matches these filters.', url_for('requests.create'), 'New request') }}
+  {% endif %}
+</div>
+{% endblock %}

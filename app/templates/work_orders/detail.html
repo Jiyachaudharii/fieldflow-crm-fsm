@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import status_badge, priority_badge, avatar, post_button, csrf, empty_state %}
+{% set office = current_user.role in ('ADMIN', 'DISPATCHER') %}
+{% block title %}{{ wo.title }}{% endblock %}
+{% block breadcrumb %}<div class="ff-breadcrumb"><a href="{{ url_for('work_orders.index') }}">{{ 'Work Orders' if office else 'My Jobs' }}</a> / {{ wo.wo_number }}</div>{% endblock %}
+{% block page_sub %}<p class="ff-page-sub d-flex flex-wrap gap-2 align-items-center">{{ status_badge(wo.status) }} {{ priority_badge(wo.priority) }} <span>{{ wo.customer_name }}</span></p>{% endblock %}
+{% block actions %}
+  {% for s in actions.status_buttons %}
+    {% set meta = {'IN_PROGRESS': ('Start job' if wo.status != 'ON_HOLD' else 'Resume job', 'play-fill', 'btn-primary', none),
+                   'ON_HOLD': ('Put on hold', 'pause-fill', 'btn-light', none),
+                   'CANCELLED': ('Cancel', 'x-circle', 'btn-light text-danger', 'Cancel this work order? Scheduled visits will be cancelled too.')}[s] %}
+    {{ post_button(url_for('work_orders.change_status', work_order_id=wo.work_order_id), meta[0], meta[1], meta[2], confirm=meta[3], hidden={'status': s}) }}
+  {% endfor %}
+{% endblock %}
+
+{% block content %}
+{# Lifecycle stepper #}
+{% set flow = ['NEW', 'ASSIGNED', 'SCHEDULED', 'IN_PROGRESS', 'COMPLETED'] %}
+{% set reached = audit|map(attribute='new_status')|list %}
+<div class="ff-card ff-card-body mb-3">
+  <div class="ff-steps">
+    {% for s in flow %}
+      <div class="ff-step {{ 'current' if wo.status == s else ('done' if s in reached else '') }}">{{ s|label }}</div>
+    {% endfor %}
+  </div>
+  {% if wo.status in ('ON_HOLD', 'CANCELLED') %}<div class="small mt-2 text-muted">Currently {{ status_badge(wo.status) }}</div>{% endif %}
+</div>
+
+<div class="row g-3">
+  <div class="col-xl-8">
+    <div class="ff-card mb-3">
+      <div class="ff-card-header"><h2>Job details</h2>{% if office %}<a href="{{ url_for('requests.detail', request_id=wo.request_id) }}" class="small">SR-{{ wo.request_id }}</a>{% endif %}</div>
+      <div class="ff-card-body">
+        <p style="white-space:pre-line">{{ wo.description }}</p>
+        <div class="row g-3 small">
+          <div class="col-md-4"><div class="small-caps mb-1">Customer</div><div class="fw-semibold">{{ wo.customer_name }}</div><div>{{ wo.contact_name or '' }}</div></div>
+          <div class="col-md-4"><div class="small-caps mb-1">Service address</div><div>{{ wo.service_address }}</div></div>
+          <div class="col-md-4"><div class="small-caps mb-1">Phone</div><a href="tel:{{ wo.customer_phone }}">{{ wo.customer_phone }}</a></div>
+        </div>
+      </div>
+    </div>
+
+    {% if actions.can_complete %}
+    <div class="ff-card mb-3 border-success">
+      <div class="ff-card-header"><h2><i class="bi bi-check2-circle text-success me-1"></i>Complete this job</h2><span class="small text-muted">Calls <code>sp_complete_work_order</code></span></div>
+      <form method="post" action="{{ url_for('work_orders.complete', work_order_id=wo.work_order_id) }}" class="ff-card-body" novalidate>
+        {{ csrf() }}
+        <div class="row g-3">
+          <div class="col-12"><label class="form-label required" for="work_summary">Work performed</label>
+            <textarea class="form-control" id="work_summary" name="work_summary" rows="3" minlength="10" maxlength="2000" required placeholder="What did you find and fix? Parts replaced, tests run..."></textarea></div>
+          <div class="col-sm-4"><label class="form-label required" for="actual_cost">Final cost ($)</label>
+            <input type="number" class="form-control" id="actual_cost" name="actual_cost" min="0" step="0.01" value="{{ '%.2f' % wo.estimated_cost }}" required></div>
+          <div class="col-sm-4"><label class="form-label" for="labor_hours">Labor hours</label>
+            <input type="number" class="form-control" id="labor_hours" name="labor_hours" min="0.25" max="100" step="0.25" placeholder="e.g. 2.5"></div>
+          <div class="col-sm-4"><label class="form-label" for="customer_rating">Customer rating</label>
+            <select class="form-select" id="customer_rating" name="customer_rating">
+              <option value="">Not rated</option>
+              {% for r in range(5, 0, -1) %}<option value="{{ r }}">{{ r }} / 5</option>{% endfor %}
+            </select></div>
+        </div>
+        <button class="btn btn-success mt-3" type="submit"><i class="bi bi-check-lg"></i>Mark completed</button>
+      </form>
+    </div>
+    {% endif %}
+
+    {% if actions.can_assign or actions.can_schedule %}
+    <div class="row g-3 mb-3">
+      {% if actions.can_assign %}
+      <div class="{{ 'col-md-5' if actions.can_schedule else 'col-12' }}">
+        <div class="ff-card h-100">
+          <div class="ff-card-header"><h2>{{ 'Reassign' if wo.technician_id else 'Assign' }} technician</h2></div>
+          <form method="post" action="{{ url_for('work_orders.assign', work_order_id=wo.work_order_id) }}" class="ff-card-body">
+            {{ csrf() }}
+            <label class="form-label required" for="technician_id">Technician</label>
+            <select class="form-select mb-2" id="technician_id" name="technician_id" required>
+              <option value="">Select...</option>
+              {% for t in technicians if t.technician_id != wo.technician_id %}
+                <option value="{{ t.technician_id }}">{{ t.full_name }} · {{ t.specialization }} · {{ t.open_jobs }} open{{ ' · busy' if t.availability == 'BUSY' }}</option>
+              {% endfor %}
+            </select>
+            <div class="form-text mb-3">Sorted by availability and current workload. Technicians off duty or on leave are hidden.{% if wo.technician_id %} Reassigning cancels this job's scheduled visits.{% endif %}</div>
+            <button class="btn btn-primary w-100" type="submit"><i class="bi bi-person-check"></i>{{ 'Reassign' if wo.technician_id else 'Assign' }}</button>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+      {% if actions.can_schedule %}
+      <div class="col-md-7" id="schedule">
+        <div class="ff-card h-100">
+          <div class="ff-card-header"><h2>Schedule a visit</h2><span class="small text-muted">with {{ wo.technician_name }}</span></div>
+          <form method="post" action="{{ url_for('appointments.schedule', work_order_id=wo.work_order_id) }}" class="ff-card-body" novalidate>
+            {{ csrf() }}
+            <div class="row g-2">
+              <div class="col-sm-6"><label class="form-label required" for="scheduled_start">Start</label>
+                <input type="datetime-local" class="form-control" id="scheduled_start" name="scheduled_start" value="{{ default_start|datetime_local }}" required></div>
+              <div class="col-sm-6"><label class="form-label required" for="scheduled_end">End</label>
+                <input type="datetime-local" class="form-control" id="scheduled_end" name="scheduled_end" value="{{ default_end|datetime_local }}" required></div>
+              <div class="col-12"><input class="form-control" name="notes" maxlength="500" placeholder="Notes for the technician (optional)" aria-label="Notes"></div>
+            </div>
+            <div class="form-text mb-3">Overlapping visits for the same technician are rejected by an Oracle trigger.</div>
+            <button class="btn btn-primary w-100" type="submit"><i class="bi bi-calendar-plus"></i>Schedule visit</button>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    <div class="ff-card mb-3">
+      <div class="ff-card-header"><h2>Visits</h2><span class="small text-muted">{{ appointments|length }} total</span></div>
+      {% if appointments %}
+      <div class="table-responsive">
+        <table class="table ff-table">
+          <thead><tr><th>When</th><th>Technician</th><th>Status</th><th>Notes</th>{% if office %}<th></th>{% endif %}</tr></thead>
+          <tbody>
+          {% for a in appointments %}
+            <tr>
+              <td class="text-nowrap"><div class="cell-title">{{ a.scheduled_start|d }}</div><div class="cell-sub">{{ a.scheduled_start|time_only }} – {{ a.scheduled_end|time_only }}</div></td>
+              <td>{{ a.technician_name }}</td>
+              <td>{{ status_badge(a.status) }}</td>
+              <td class="small text-muted">{{ a.notes or '' }}</td>
+              {% if office %}
+              <td class="text-end text-nowrap">
+                {% if a.status == 'SCHEDULED' %}
+                  <a href="{{ url_for('appointments.edit', appointment_id=a.appointment_id) }}" class="btn btn-light btn-sm">Reschedule</a>
+                  {{ post_button(url_for('appointments.cancel', appointment_id=a.appointment_id), 'Cancel', '', 'btn-light btn-sm text-danger', confirm='Cancel this visit?') }}
+                {% endif %}
+              </td>
+              {% endif %}
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ empty_state('calendar', 'No visits scheduled', 'Assign a technician, then schedule a visit.' if office else '') }}
+      {% endif %}
+    </div>
+
+    {% if record %}
+    <div class="ff-card mb-3">
+      <div class="ff-card-header"><h2><i class="bi bi-patch-check-fill text-success me-1"></i>Service record</h2><span class="small text-muted">SERVICE_HISTORY #{{ record.history_id }}</span></div>
+      <div class="ff-card-body">
+        <p style="white-space:pre-line">{{ record.work_summary }}</p>
+        <div class="row small g-3">
+          <div class="col-sm-3"><div class="small-caps">Completed</div>{{ record.completed_at|dt }}</div>
+          <div class="col-sm-3"><div class="small-caps">Final cost</div>{{ record.final_cost|money(true) }}</div>
+          <div class="col-sm-3"><div class="small-caps">Labor</div>{{ record.labor_hours ~ ' h' if record.labor_hours else '—' }}</div>
+          <div class="col-sm-3"><div class="small-caps">Rating</div>{% if record.customer_rating %}<i class="bi bi-star-fill text-warning"></i> {{ record.customer_rating }} / 5{% else %}—{% endif %}</div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="col-xl-4">
+    <div class="ff-card mb-3">
+      <div class="ff-card-header"><h2>Summary</h2></div>
+      <div class="ff-card-body">
+        <dl class="ff-dl">
+          <dt>Work order</dt><dd>{{ wo.wo_number }}</dd>
+          <dt>Technician</dt><dd>{% if wo.technician_name %}<span class="d-inline-flex align-items-center gap-2">{{ avatar(wo.technician_name, 'sm') }}{{ wo.technician_name }}</span>{% else %}<span class="text-danger">Unassigned</span>{% endif %}</dd>
+          <dt>Estimate</dt><dd>{{ wo.estimated_cost|money(true) }}</dd>
+          {% if wo.actual_cost is not none %}<dt>Final cost</dt><dd>{{ wo.actual_cost|money(true) }}</dd>{% endif %}
+          <dt>Created</dt><dd>{{ wo.created_at|dt }}</dd>
+          {% if wo.assigned_at %}<dt>Assigned</dt><dd>{{ wo.assigned_at|dt }}</dd>{% endif %}
+          {% if wo.next_visit %}<dt>Next visit</dt><dd>{{ wo.next_visit|dt }}</dd>{% endif %}
+          {% if wo.completed_at %}<dt>Completed</dt><dd>{{ wo.completed_at|dt }}</dd>{% endif %}
+        </dl>
+      </div>
+      {% if actions.can_edit_estimate %}
+      <form method="post" action="{{ url_for('work_orders.update_estimate', work_order_id=wo.work_order_id) }}" class="ff-card-footer d-flex gap-2">
+        {{ csrf() }}
+        <input type="number" class="form-control form-control-sm" name="estimated_cost" min="0" step="0.01" value="{{ '%.2f' % wo.estimated_cost }}" aria-label="Estimated cost">
+        <button class="btn btn-light btn-sm text-nowrap" type="submit">Update estimate</button>
+      </form>
+      {% endif %}
+    </div>
+
+    <div class="ff-card">
+      <div class="ff-card-header"><h2>Status history</h2><span class="small text-muted" title="Written by trigger trg_wo_status_audit">Audit trail</span></div>
+      <div class="ff-card-body">
+        {% if audit %}
+        <ul class="ff-timeline">
+          {% for a in audit|reverse %}
+          <li>
+            <span class="dot"></span>
+            <div>{% if a.old_status %}{{ status_badge(a.old_status) }} <i class="bi bi-arrow-right small text-muted"></i> {% endif %}{{ status_badge(a.new_status) }}</div>
+            <div class="meta mt-1">{{ a.changed_at|dt }} · {{ a.changed_by }}</div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}<p class="text-muted small mb-0">No status changes recorded.</p>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

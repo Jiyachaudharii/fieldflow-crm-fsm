@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import field, select, csrf %}
+{% block title %}{{ 'Edit ' ~ user.full_name if user else 'New office user' }}{% endblock %}
+{% block breadcrumb %}<div class="ff-breadcrumb"><a href="{{ url_for('users.index') }}">Users</a></div>{% endblock %}
+
+{% block content %}
+<form method="post" class="ff-card" style="max-width: 720px" novalidate>
+  {{ csrf() }}
+  <div class="ff-card-body">
+    <div class="row g-3">
+      {{ field('full_name', 'Full name', form, errors, required=true, col='col-md-6') }}
+      {{ field('email', 'Email', form, errors, type='email', required=true, col='col-md-6') }}
+      {% if user and user.user_role == 'TECHNICIAN' %}
+        <div class="col-md-6"><label class="form-label">Role</label><div class="form-control bg-light">Technician</div>
+          <div class="form-text">Technician profiles are managed on the Technicians page.</div></div>
+      {% else %}
+        {{ select('user_role', 'Role', opts(roles), form, errors, required=true, col='col-md-6') }}
+      {% endif %}
+      {% if user %}
+        <div class="col-md-6 d-flex align-items-end">
+          <div class="form-check form-switch mb-2">
+            <input class="form-check-input" type="checkbox" role="switch" id="is_active" name="is_active" value="Y" {{ 'checked' if (form.get('is_active') or 'N') == 'Y' }}>
+            <label class="form-check-label" for="is_active">Account active</label>
+          </div>
+        </div>
+        {{ field('password', 'Reset password', {}, errors, type='password', help='Leave blank to keep the current password.', col='col-md-6') }}
+      {% else %}
+        {{ field('password', 'Temporary password', {}, errors, type='password', required=true, help='At least 8 characters with letters and numbers.', col='col-md-6') }}
+      {% endif %}
+    </div>
+  </div>
+  <div class="ff-card-footer d-flex gap-2 justify-content-end">
+    <a href="{{ url_for('users.index') }}" class="btn btn-light">Cancel</a>
+    <button type="submit" class="btn btn-primary">{{ 'Save changes' if user else 'Create user' }}</button>
+  </div>
+</form>
+{% endblock %}

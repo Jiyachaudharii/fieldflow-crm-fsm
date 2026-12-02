@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block page_sub %}<p class="ff-page-sub">Operational analytics computed in Oracle: PL/SQL cursor, views, joins, GROUP BY / HAVING</p>{% endblock %}
+
+{% block content %}
+<div class="ff-card mb-3">
+  <div class="ff-card-header">
+    <div><h2>Technician performance report</h2><div class="small text-muted">Output of <code>sp_technician_performance_report</code>, a PL/SQL procedure using an explicit, parameterised cursor</div></div>
+    <form method="get" class="ff-filterbar">
+      <input type="date" class="form-control form-control-sm" name="from" value="{{ date_from.isoformat() if date_from }}" aria-label="From date">
+      <input type="date" class="form-control form-control-sm" name="to" value="{{ date_to.isoformat() if date_to }}" aria-label="To date">
+      <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-play-fill"></i>Run</button>
+    </form>
+  </div>
+  <div class="ff-card-body"><pre class="ff-terminal">{{ cursor_lines|join('\n') }}</pre></div>
+</div>
+
+<div class="ff-card mb-3">
+  <div class="ff-card-header"><h2>Revenue and jobs completed, last 12 months</h2><span class="small text-muted">View <code>v_monthly_revenue</code></span></div>
+  <div class="ff-card-body"><div class="chart-box"><canvas id="revenueChart" aria-label="12 month revenue chart"></canvas></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="ff-card h-100">
+      <div class="ff-card-header"><h2>Top repeat customers</h2><span class="small text-muted">GROUP BY … HAVING COUNT ≥ 2</span></div>
+      <div class="table-responsive"><table class="table ff-table">
+        <thead><tr><th>Customer</th><th class="text-end">Jobs</th><th class="text-end">Billed</th><th class="text-end">Rating</th></tr></thead>
+        <tbody>{% for c in top_customers %}
+          <tr data-href="{{ url_for('customers.detail', customer_id=c.customer_id) }}"><td class="cell-title">{{ c.customer_name }}</td><td class="text-end tabular">{{ c.jobs_completed }}</td><td class="text-end tabular">{{ c.total_billed|money }}</td><td class="text-end">{{ c.avg_rating or '—' }}</td></tr>
+        {% else %}<tr><td colspan="4" class="text-muted text-center">No repeat customers yet.</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="ff-card h-100">
+      <div class="ff-card-header"><h2>Resolution time by priority</h2><span class="small text-muted">AVG over completed jobs</span></div>
+      <div class="table-responsive"><table class="table ff-table">
+        <thead><tr><th>Priority</th><th class="text-end">Jobs</th><th class="text-end">Avg. hours to resolve</th><th class="text-end">Avg. cost</th></tr></thead>
+        <tbody>{% for p in priority_stats %}
+          <tr><td><span class="ff-badge p-{{ p.priority|lower }}">{{ p.priority|label }}</span></td><td class="text-end tabular">{{ p.jobs }}</td><td class="text-end tabular">{{ p.avg_hours }}</td><td class="text-end tabular">{{ p.avg_cost|money }}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="ff-card h-100">
+      <div class="ff-card-header"><h2>Technician workload</h2><span class="small text-muted">View <code>v_technician_workload</code></span></div>
+      <div class="table-responsive"><table class="table ff-table">
+        <thead><tr><th>Technician</th><th class="text-end">Open</th><th class="text-end">Done</th><th style="width:30%">Completion</th></tr></thead>
+        <tbody>{% for w in workload %}
+          <tr data-href="{{ url_for('technicians.detail', technician_id=w.technician_id) }}"><td class="cell-title">{{ w.full_name }}</td><td class="text-end tabular">{{ w.open_jobs }}</td><td class="text-end tabular">{{ w.completed_jobs }}</td>
+            <td><div class="d-flex align-items-center gap-2"><div class="ff-progress green flex-grow-1"><span style="width: {{ w.completion_rate or 0 }}%"></span></div><span class="small tabular">{{ w.completion_rate or 0 }}%</span></div></td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="ff-card h-100">
+      <div class="ff-card-header"><h2>Lead conversion by source</h2></div>
+      <div class="table-responsive"><table class="table ff-table">
+        <thead><tr><th>Source</th><th class="text-end">Leads</th><th class="text-end">Converted</th><th class="text-end">Rate</th><th class="text-end">Pipeline</th></tr></thead>
+        <tbody>{% for l in lead_funnel %}
+          <tr><td>{{ l.source|label }}</td><td class="text-end tabular">{{ l.leads }}</td><td class="text-end tabular">{{ l.converted }}</td><td class="text-end tabular">{{ l.conversion_rate }}%</td><td class="text-end tabular">{{ l.pipeline_value|money }}</td></tr>
+        {% endfor %}</tbody>
+      </table></div>
+    </div>
+  </div>
+</div>
+<script type="application/json" id="chart-data">{{ chart_data|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import pagination, empty_state, avatar %}
+{% block title %}Customers{% endblock %}
+{% block page_sub %}<p class="ff-page-sub">{{ page.total }} customer{{ 's' if page.total != 1 }}{{ ' matching your filters' if q or ctype }}</p>{% endblock %}
+{% block actions %}<a href="{{ url_for('customers.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i>Add customer</a>{% endblock %}
+
+{% block content %}
+<div class="ff-card">
+  <div class="ff-card-header">
+    <form class="ff-filterbar" method="get" role="search">
+      <div class="ff-search"><i class="bi bi-search"></i>
+        <input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search name, contact, email, phone, city" aria-label="Search customers"></div>
+      <select class="form-select" name="type" data-autosubmit aria-label="Customer type">
+        <option value="">All types</option>
+        {% for t in types %}<option value="{{ t }}" {{ 'selected' if ctype == t }}>{{ t|label }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-light" type="submit">Search</button>
+      {% if q or ctype %}<a href="{{ url_for('customers.index') }}" class="btn btn-link btn-sm">Clear</a>{% endif %}
+    </form>
+  </div>
+  {% if page.items %}
+  <div class="table-responsive">
+    <table class="table ff-table">
+      <thead><tr><th>Customer</th><th>Contact</th><th>Location</th><th class="text-center">Requests</th><th class="text-end">Lifetime value</th><th>Last service</th></tr></thead>
+      <tbody>
+      {% for c in page.items %}
+        <tr data-href="{{ url_for('customers.detail', customer_id=c.customer_id) }}">
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              {{ avatar(c.customer_name, 'sm') }}
+              <div><div class="cell-title">{{ c.customer_name }}</div><div class="cell-sub">{{ c.customer_type|label }}</div></div>
+            </div>
+          </td>
+          <td><div>{{ c.contact_name or '—' }}</div><div class="cell-sub">{{ c.email or c.phone }}</div></td>
+          <td>{{ c.city }}, {{ c.state_code }}</td>
+          <td class="text-center tabular">{{ c.total_requests }}{% if c.open_requests %} <span class="ff-badge no-dot s-open ms-1">{{ c.open_requests }} open</span>{% endif %}</td>
+          <td class="text-end tabular fw-semibold">{{ c.lifetime_value|money }}</td>
+          <td class="small text-muted">{{ c.last_service_at|d }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="ff-card-footer">{{ pagination(page, 'customers.index', {'q': q, 'type': ctype}) }}</div>
+  {% else %}
+    {{ empty_state('building', 'No customers found', 'Try a different search, or add your first customer.', url_for('customers.create'), 'Add customer') }}
+  {% endif %}
+</div>
+{% endblock %}

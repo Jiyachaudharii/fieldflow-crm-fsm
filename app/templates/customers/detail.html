@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import status_badge, priority_badge, avatar, empty_state, post_button, csrf, select %}
+{% block title %}{{ customer.customer_name }}{% endblock %}
+{% block breadcrumb %}<div class="ff-breadcrumb"><a href="{{ url_for('customers.index') }}">Customers</a> / {{ customer.customer_type|label }}</div>{% endblock %}
+{% block page_sub %}<p class="ff-page-sub">Customer since {{ customer.created_at|d }} · {{ customer.city }}, {{ customer.state_code }}</p>{% endblock %}
+{% block actions %}
+  <a href="{{ url_for('customers.edit', customer_id=customer.customer_id) }}" class="btn btn-light"><i class="bi bi-pencil"></i>Edit</a>
+  <a href="{{ url_for('requests.create', customer_id=customer.customer_id) }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i>New service request</a>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-xl-4">
+    <div class="ff-card mb-3">
+      <div class="ff-card-body">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          {{ avatar(customer.customer_name, 'lg') }}
+          <div class="mw-0"><div class="fw-bold fs-5 text-truncate">{{ customer.customer_name }}</div>
+            <div class="text-muted small">{{ customer.contact_name or customer.customer_type|label }}</div></div>
+        </div>
+        <dl class="ff-dl">
+          <dt>Phone</dt><dd><a href="tel:{{ customer.phone }}">{{ customer.phone }}</a></dd>
+          <dt>Email</dt><dd>{% if customer.email %}<a href="mailto:{{ customer.email }}">{{ customer.email }}</a>{% else %}—{% endif %}</dd>
+          <dt>Address</dt><dd>{{ customer.address_line }}<br>{{ customer.city }}, {{ customer.state_code }} {{ customer.postal_code }}</dd>
+          <dt>Added by</dt><dd>{{ customer.created_by_name or '—' }}</dd>
+          {% if customer.notes %}<dt>Notes</dt><dd class="fw-normal">{{ customer.notes }}</dd>{% endif %}
+        </dl>
+      </div>
+      {% if current_user.role == 'ADMIN' %}
+      <div class="ff-card-footer text-end">
+        {{ post_button(url_for('customers.delete', customer_id=customer.customer_id), 'Delete customer', 'trash', 'btn-outline-danger btn-sm',
+                       confirm='Delete this customer? This only works if they have no service requests.') }}
+      </div>
+      {% endif %}
+    </div>
+    <div class="row g-3">
+      <div class="col-4 col-xl-4"><div class="ff-card ff-kpi"><span class="ff-kpi-label">Requests</span><span class="ff-kpi-value fs-4">{{ customer.total_requests }}</span></div></div>
+      <div class="col-4 col-xl-4"><div class="ff-card ff-kpi"><span class="ff-kpi-label">Open</span><span class="ff-kpi-value fs-4">{{ customer.open_requests }}</span></div></div>
+      <div class="col-4 col-xl-4"><div class="ff-card ff-kpi"><span class="ff-kpi-label">Billed</span><span class="ff-kpi-value fs-4">{{ customer.lifetime_value|money }}</span></div></div>
+    </div>
+  </div>
+
+  <div class="col-xl-8">
+    <div class="ff-card mb-3">
+      <div class="ff-card-header"><h2>Service requests</h2><span class="small text-muted">{{ requests|length }} total</span></div>
+      {% if requests %}
+      <div class="table-responsive">
+        <table class="table ff-table">
+          <thead><tr><th>Request</th><th>Priority</th><th>Status</th><th>Work order</th><th>Opened</th></tr></thead>
+          <tbody>
+          {% for r in requests %}
+            <tr data-href="{{ url_for('requests.detail', request_id=r.request_id) }}">
+              <td><div class="cell-title">{{ r.title }}</div><div class="cell-sub">SR-{{ r.request_id }}</div></td>
+              <td>{{ priority_badge(r.priority) }}</td>
+              <td>{{ status_badge(r.status) }}</td>
+              <td>{% if r.work_order_id %}<a href="{{ url_for('work_orders.detail', work_order_id=r.work_order_id) }}">WO-{{ '%05d' % r.work_order_id }}</a> {{ status_badge(r.wo_status) }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
+              <td class="small text-muted">{{ r.created_at|d }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ empty_state('inbox', 'No service requests yet', 'Log the first problem this customer reports.', url_for('requests.create', customer_id=customer.customer_id), 'New service request') }}
+      {% endif %}
+    </div>
+
+    <div class="ff-card mb-3">
+      <div class="ff-card-header"><h2>Service history</h2><span class="small text-muted">Completed work</span></div>
+      {% if history %}
+      <div class="table-responsive">
+        <table class="table ff-table">
+          <thead><tr><th>Completed</th><th>Work performed</th><th>Technician</th><th class="text-end">Cost</th><th>Rating</th></tr></thead>
+          <tbody>
+          {% for h in history %}
+            <tr data-href="{{ url_for('work_orders.detail', work_order_id=h.work_order_id) }}">
+              <td class="small text-nowrap">{{ h.completed_at|d }}</td>
+              <td><div class="cell-title">{{ h.title }}</div><div class="cell-sub text-truncate-2">{{ h.work_summary }}</div></td>
+              <td class="text-nowrap">{{ h.technician_name }}</td>
+              <td class="text-end tabular">{{ h.final_cost|money }}</td>
+              <td class="text-nowrap">{% if h.customer_rating %}<i class="bi bi-star-fill text-warning"></i> {{ h.customer_rating }}{% else %}—{% endif %}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ empty_state('clock-history', 'No completed work yet') }}
+      {% endif %}
+    </div>
+
+    <div class="ff-card" id="interactions">
+      <div class="ff-card-header"><h2>Interactions</h2><span class="small text-muted">Calls, emails and meetings</span></div>
+      <form method="post" action="{{ url_for('interactions.create') }}" class="ff-card-body border-bottom">
+        {{ csrf() }}
+        <input type="hidden" name="customer_id" value="{{ customer.customer_id }}">
+        <input type="hidden" name="return_to" value="customer">
+        <div class="row g-2 align-items-end">
+          <div class="col-md-3">
+            <label class="form-label" for="interaction_type">Type</label>
+            <select class="form-select" id="interaction_type" name="interaction_type">
+              {% for t in interaction_types %}<option value="{{ t }}">{{ t|label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="col-md-9"><label class="form-label required" for="subject">Subject</label>
+            <input class="form-control" id="subject" name="subject" maxlength="200" required placeholder="e.g. Called to confirm Friday visit"></div>
+          <div class="col-md-10"><textarea class="form-control" name="notes" rows="2" maxlength="2000" placeholder="Notes (optional)" aria-label="Notes"></textarea></div>
+          <div class="col-md-2 d-grid"><button class="btn btn-primary" type="submit"><i class="bi bi-plus-lg"></i>Log</button></div>
+        </div>
+      </form>
+      {% if interactions %}
+      <ul class="ff-feed">
+        {% for i in interactions %}
+        <li>
+          <span class="ff-icon-chip tone-{{ {'CALL': 'blue', 'EMAIL': 'violet', 'MEETING': 'green', 'SITE_VISIT': 'amber'}.get(i.interaction_type, 'slate') }}">
+            <i class="bi bi-{{ {'CALL': 'telephone', 'EMAIL': 'envelope', 'MEETING': 'people', 'SITE_VISIT': 'geo-alt'}.get(i.interaction_type, 'sticky') }}"></i></span>
+          <div class="mw-0">
+            <div class="what fw-semibold">{{ i.subject }}</div>
+            {% if i.notes %}<div class="small">{{ i.notes }}</div>{% endif %}
+            <div class="when">{{ i.interaction_type|label }} · {{ i.user_name }} · {{ i.interaction_at|dt }}</div>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+        {{ empty_state('chat-left-text', 'No interactions logged') }}
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

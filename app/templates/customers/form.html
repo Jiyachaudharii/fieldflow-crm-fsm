@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import field, textarea, select, csrf %}
+{% block title %}{{ 'Edit ' ~ customer.customer_name if customer else 'New customer' }}{% endblock %}
+{% block breadcrumb %}<div class="ff-breadcrumb"><a href="{{ url_for('customers.index') }}">Customers</a>{% if customer %} / <a href="{{ url_for('customers.detail', customer_id=customer.customer_id) }}">{{ customer.customer_name }}</a>{% endif %}</div>{% endblock %}
+
+{% block content %}
+<form method="post" class="ff-card" style="max-width: 860px" novalidate>
+  {{ csrf() }}
+  {% include "customers/_fields.html" %}
+  <div class="ff-card-footer d-flex gap-2 justify-content-end">
+    <a href="{{ url_for('customers.detail', customer_id=customer.customer_id) if customer else url_for('customers.index') }}" class="btn btn-light">Cancel</a>
+    <button type="submit" class="btn btn-primary">{{ 'Save changes' if customer else 'Create customer' }}</button>
+  </div>
+</form>
+{% endblock %}

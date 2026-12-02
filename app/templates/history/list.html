@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import pagination, empty_state, kpi %}
+{% set is_tech = current_user.role == 'TECHNICIAN' %}
+{% block title %}{{ 'My Completed Work' if is_tech else 'Service History' }}{% endblock %}
+{% block page_sub %}<p class="ff-page-sub">Permanent record of completed jobs (table <code>SERVICE_HISTORY</code>)</p>{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3">{{ kpi('Jobs completed', totals.jobs, 'check2-circle', 'green') }}</div>
+  <div class="col-6 col-lg-3">{{ kpi('Revenue', totals.revenue|money, 'cash-stack', 'blue') }}</div>
+  <div class="col-6 col-lg-3">{{ kpi('Labor hours', totals.hours or 0, 'stopwatch', 'amber') }}</div>
+  <div class="col-6 col-lg-3">{{ kpi('Avg. rating', (totals.avg_rating or '-') ~ ' / 5', 'star', 'violet') }}</div>
+</div>
+<div class="ff-card">
+  <div class="ff-card-header">
+    <form class="ff-filterbar" method="get">
+      <div class="ff-search"><i class="bi bi-search"></i><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search customer, job or summary" aria-label="Search"></div>
+      {% if not is_tech %}
+      <select class="form-select" name="technician_id" aria-label="Technician">
+        <option value="">All technicians</option>
+        {% for t in technicians %}<option value="{{ t.technician_id }}" {{ 'selected' if technician_id == t.technician_id }}>{{ t.full_name }}</option>{% endfor %}
+      </select>
+      {% endif %}
+      <input type="date" class="form-control" name="from" value="{{ date_from.isoformat() if date_from }}" aria-label="From date">
+      <input type="date" class="form-control" name="to" value="{{ date_to.isoformat() if date_to }}" aria-label="To date">
+      <button class="btn btn-light" type="submit">Apply</button>
+      {% if q or date_from or date_to or (technician_id and not is_tech) %}<a href="{{ url_for('history.index') }}" class="btn btn-link btn-sm">Clear</a>{% endif %}
+    </form>
+  </div>
+  {% if page.items %}
+  <div class="table-responsive">
+    <table class="table ff-table">
+      <thead><tr><th>Completed</th><th>Job</th><th>Customer</th>{% if not is_tech %}<th>Technician</th>{% endif %}<th class="text-end">Hours</th><th class="text-end">Cost</th><th>Rating</th></tr></thead>
+      <tbody>
+      {% for h in page.items %}
+        <tr data-href="{{ url_for('work_orders.detail', work_order_id=h.work_order_id) }}">
+          <td class="small text-nowrap">{{ h.completed_at|d }}</td>
+          <td><div class="cell-title">{{ h.title }}</div><div class="cell-sub text-truncate" style="max-width:340px">{{ h.wo_number }} · {{ h.work_summary }}</div></td>
+          <td>{{ h.customer_name }}</td>
+          {% if not is_tech %}<td class="text-nowrap">{{ h.technician_name }}</td>{% endif %}
+          <td class="text-end tabular">{{ h.labor_hours or '—' }}</td>
+          <td class="text-end tabular fw-semibold">{{ h.final_cost|money }}</td>
+          <td class="text-nowrap">{% if h.customer_rating %}<i class="bi bi-star-fill text-warning"></i> {{ h.customer_rating }}{% else %}—{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="ff-card-footer">{{ pagination(page, 'history.index', {'q': q, 'technician_id': technician_id if not is_tech else none, 'from': date_from.isoformat() if date_from else none, 'to': date_to.isoformat() if date_to else none}) }}</div>
+  {% else %}
+    {{ empty_state('clock-history', 'No completed work found') }}
+  {% endif %}
+</div>
+{% endblock %}

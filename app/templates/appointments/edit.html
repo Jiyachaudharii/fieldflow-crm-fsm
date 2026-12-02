@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import field, csrf %}
+{% block title %}Reschedule visit{% endblock %}
+{% block breadcrumb %}<div class="ff-breadcrumb"><a href="{{ url_for('appointments.index', view='list') }}">Schedule</a> / <a href="{{ url_for('work_orders.detail', work_order_id=appt.work_order_id) }}">{{ appt.wo_number }}</a></div>{% endblock %}
+{% block page_sub %}<p class="ff-page-sub">{{ appt.title }} · {{ appt.customer_name }} · {{ appt.technician_name }}</p>{% endblock %}
+
+{% block content %}
+<form method="post" class="ff-card" style="max-width: 640px" novalidate>
+  {{ csrf() }}
+  <div class="ff-card-body">
+    <div class="row g-3">
+      {{ field('scheduled_start', 'Start', form, errors, type='datetime-local', required=true, col='col-md-6') }}
+      {{ field('scheduled_end', 'End', form, errors, type='datetime-local', required=true, col='col-md-6') }}
+      {{ field('notes', 'Notes', form, errors, col='col-12') }}
+    </div>
+    <p class="form-text mt-3 mb-0">The database re-checks this technician's calendar on save (compound trigger <code>trg_appointments_no_overlap</code>).</p>
+  </div>
+  <div class="ff-card-footer d-flex gap-2 justify-content-end">
+    <a href="{{ url_for('work_orders.detail', work_order_id=appt.work_order_id) }}" class="btn btn-light">Back</a>
+    <button type="submit" class="btn btn-primary">Save new time</button>
+  </div>
+</form>
+{% endblock %}

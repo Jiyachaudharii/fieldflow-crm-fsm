@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import csrf %}
+{% block title %}Convert lead to customer{% endblock %}
+{% block breadcrumb %}<div class="ff-breadcrumb"><a href="{{ url_for('leads.index') }}">Leads</a> / {{ lead.company_name or lead.contact_name }}</div>{% endblock %}
+{% block page_sub %}<p class="ff-page-sub">Creates the customer and marks the lead converted in one database transaction.</p>{% endblock %}
+
+{% block content %}
+<form method="post" class="ff-card" style="max-width: 860px" novalidate>
+  {{ csrf() }}
+  {% include "customers/_fields.html" %}
+  <div class="ff-card-footer d-flex gap-2 justify-content-end">
+    <a href="{{ url_for('leads.index') }}" class="btn btn-light">Cancel</a>
+    <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-right-circle"></i>Create customer</button>
+  </div>
+</form>
+{% endblock %}

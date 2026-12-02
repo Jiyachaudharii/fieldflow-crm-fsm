@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import status_badge, priority_badge, pagination, empty_state, avatar %}
+{% set is_tech = current_user.role == 'TECHNICIAN' %}
+{% block title %}{{ 'My Jobs' if is_tech else 'Work Orders' }}{% endblock %}
+{% block page_sub %}<p class="ff-page-sub">{{ 'Jobs assigned to you' if is_tech else 'Jobs created from service requests, from dispatch to completion' }}</p>{% endblock %}
+{% block actions %}{% if not is_tech %}<a href="{{ url_for('requests.index') }}" class="btn btn-light"><i class="bi bi-inbox"></i>From a request</a>{% endif %}{% endblock %}
+
+{% block content %}
+{% set open_count = counts.get('NEW', 0) + counts.get('ASSIGNED', 0) + counts.get('SCHEDULED', 0) + counts.get('IN_PROGRESS', 0) + counts.get('ON_HOLD', 0) %}
+<div class="mb-3">
+  <div class="ff-tabs">
+    <a href="{{ url_for('work_orders.index', status='OPEN', technician_id=technician_id if not is_tech else none, q=q) }}" class="{{ 'active' if status == 'OPEN' }}">Open<span class="count">{{ open_count }}</span></a>
+    {% for s in statuses %}
+      {% if not (is_tech and s == 'NEW') %}
+      <a href="{{ url_for('work_orders.index', status=s, technician_id=technician_id if not is_tech else none, q=q) }}" class="{{ 'active' if status == s }}">{{ s|label }}<span class="count">{{ counts.get(s, 0) }}</span></a>
+      {% endif %}
+    {% endfor %}
+    <a href="{{ url_for('work_orders.index', status='ALL', technician_id=technician_id if not is_tech else none, q=q) }}" class="{{ 'active' if status == 'ALL' }}">All</a>
+  </div>
+</div>
+
+<div class="ff-card">
+  <div class="ff-card-header">
+    <form class="ff-filterbar" method="get">
+      <input type="hidden" name="status" value="{{ status }}">
+      <div class="ff-search"><i class="bi bi-search"></i><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search WO number, title, customer" aria-label="Search"></div>
+      {% if not is_tech %}
+      <select class="form-select" name="technician_id" data-autosubmit aria-label="Technician">
+        <option value="">All technicians</option>
+        {% for t in technicians %}<option value="{{ t.technician_id }}" {{ 'selected' if technician_id == t.technician_id }}>{{ t.full_name }}</option>{% endfor %}
+      </select>
+      {% endif %}
+      <button class="btn btn-light" type="submit">Search</button>
+    </form>
+  </div>
+  {% if page.items %}
+  <div class="table-responsive">
+    <table class="table ff-table">
+      <thead><tr><th>Work order</th><th>Customer</th><th>Priority</th><th>Status</th><th>Technician</th><th>Next visit</th><th class="text-end">Estimate</th></tr></thead>
+      <tbody>
+      {% for w in page.items %}
+        <tr data-href="{{ url_for('work_orders.detail', work_order_id=w.work_order_id) }}">
+          <td><div class="cell-title">{{ w.title }}</div><div class="cell-sub">{{ w.wo_number }} · {{ w.created_at|d }}</div></td>
+          <td><div>{{ w.customer_name }}</div><div class="cell-sub text-truncate" style="max-width:220px">{{ w.service_address }}</div></td>
+          <td>{{ priority_badge(w.priority) }}</td>
+          <td>{{ status_badge(w.status) }}</td>
+          <td>{% if w.technician_name %}<div class="d-flex align-items-center gap-2">{{ avatar(w.technician_name, 'sm') }}<span class="text-nowrap">{{ w.technician_name }}</span></div>{% else %}<span class="text-danger small fw-semibold">Unassigned</span>{% endif %}</td>
+          <td class="small text-nowrap">{{ w.next_visit|dt if w.next_visit else '—' }}</td>
+          <td class="text-end tabular">{{ (w.actual_cost if w.status == 'COMPLETED' else w.estimated_cost)|money }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="ff-card-footer">{{ pagination(page, 'work_orders.index', {'status': status, 'q': q, 'technician_id': technician_id if not is_tech else none}) }}</div>
+  {% else %}
+    {{ empty_state('clipboard-check', 'No work orders here', 'Nothing matches these filters.') }}
+  {% endif %}
+</div>
+{% endblock %}

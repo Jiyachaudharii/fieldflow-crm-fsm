@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import status_badge, empty_state %}
+{% block title %}Leads{% endblock %}
+{% block page_sub %}<p class="ff-page-sub">Sales pipeline · prospects that are not customers yet</p>{% endblock %}
+{% block actions %}<a href="{{ url_for('leads.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i>Add lead</a>{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  {% for stage in pipeline %}
+  <div class="col">
+    <a href="{{ url_for('leads.index', status=stage.status) }}" class="ff-card ff-kpi d-block text-reset {{ 'border-primary' if status == stage.status }}">
+      <div class="ff-kpi-top"><span class="ff-kpi-label">{{ stage.status|label }}</span></div>
+      <div class="ff-kpi-value fs-4">{{ stage.cnt }}</div>
+      <div class="ff-kpi-sub">{{ stage.value|money }} est. value</div>
+    </a>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="ff-card">
+  <div class="ff-card-header">
+    <form class="ff-filterbar" method="get">
+      <div class="ff-search"><i class="bi bi-search"></i><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search contact or company" aria-label="Search leads"></div>
+      <select class="form-select" name="status" data-autosubmit aria-label="Status">
+        <option value="">All stages</option>
+        {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if status == s }}>{{ s|label }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-light" type="submit">Search</button>
+      {% if q or status %}<a href="{{ url_for('leads.index') }}" class="btn btn-link btn-sm">Clear</a>{% endif %}
+    </form>
+  </div>
+  {% if leads %}
+  <div class="table-responsive">
+    <table class="table ff-table">
+      <thead><tr><th>Lead</th><th>Contact</th><th>Source</th><th>Stage</th><th class="text-end">Est. value</th><th>Owner</th><th></th></tr></thead>
+      <tbody>
+      {% for l in leads %}
+        <tr>
+          <td><div class="cell-title">{{ l.company_name or l.contact_name }}</div><div class="cell-sub text-truncate" style="max-width:260px">{{ l.notes or '' }}</div></td>
+          <td><div>{{ l.contact_name }}</div><div class="cell-sub">{{ l.email or l.phone }}</div></td>
+          <td>{{ l.source|label }}</td>
+          <td>{{ status_badge(l.status) }}</td>
+          <td class="text-end tabular">{{ l.estimated_value|money }}</td>
+          <td class="small">{{ l.owner_name or '—' }}</td>
+          <td class="text-end text-nowrap">
+            {% if l.status == 'CONVERTED' %}
+              <a href="{{ url_for('customers.detail', customer_id=l.customer_id) }}" class="btn btn-light btn-sm"><i class="bi bi-building"></i>Customer</a>
+            {% else %}
+              <a href="{{ url_for('leads.edit', lead_id=l.lead_id) }}" class="btn btn-light btn-sm">Edit</a>
+              {% if l.status != 'LOST' %}<a href="{{ url_for('leads.convert', lead_id=l.lead_id) }}" class="btn btn-primary btn-sm"><i class="bi bi-arrow-right-circle"></i>Convert</a>{% endif %}
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    {{ empty_state('funnel', 'No leads here', 'Add a prospect to start tracking it.', url_for('leads.create'), 'Add lead') }}
+  {% endif %}
+</div>
+{% endblock %}

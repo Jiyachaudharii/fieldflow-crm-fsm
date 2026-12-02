@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import kpi, status_badge, priority_badge, empty_state %}
+{% block title %}My day{% endblock %}
+{% block page_sub %}<p class="ff-page-sub">Hi {{ current_user.name.split()[0] }} · {{ summary.specialization }} · {{ status_badge(summary.availability) }}</p>{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3">{{ kpi('Open jobs', summary.open_jobs, 'clipboard-pulse', 'amber', 'Assigned to you', url_for('work_orders.index')) }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Visits today', summary.visits_today, 'calendar-day', 'blue', 'Remaining today', url_for('appointments.index')) }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Completed this month', summary.completed_this_month, 'check2-circle', 'green', summary.completed_jobs ~ ' all time', url_for('history.index')) }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Customer rating', (summary.avg_rating or '-') ~ ' / 5', 'star', 'violet', 'Completion rate ' ~ (summary.completion_rate or 0) ~ '%') }}</div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="ff-card">
+      <div class="ff-card-header"><h2>My active jobs</h2><a href="{{ url_for('work_orders.index') }}" class="small">All my jobs</a></div>
+      {% if jobs %}
+      <div class="table-responsive">
+        <table class="table ff-table">
+          <thead><tr><th>Job</th><th>Customer / address</th><th>Priority</th><th>Status</th><th>Next visit</th></tr></thead>
+          <tbody>
+          {% for j in jobs %}
+            <tr data-href="{{ url_for('work_orders.detail', work_order_id=j.work_order_id) }}">
+              <td><div class="cell-title">{{ j.title }}</div><div class="cell-sub">{{ j.wo_number }}</div></td>
+              <td><div>{{ j.customer_name }}</div><div class="cell-sub">{{ j.service_address }}</div></td>
+              <td>{{ priority_badge(j.priority) }}</td>
+              <td>{{ status_badge(j.status) }}</td>
+              <td class="small text-nowrap">{{ j.next_visit|dt if j.next_visit else '-' }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ empty_state('cup-hot', 'No active jobs', 'New assignments from dispatch will show up here.') }}
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="ff-card mb-3">
+      <div class="ff-card-header"><h2>Upcoming visits</h2></div>
+      {% if visits %}
+      <ul class="ff-feed">
+        {% for v in visits %}
+        <li>
+          <span class="ff-icon-chip tone-blue"><i class="bi bi-geo-alt"></i></span>
+          <div class="mw-0">
+            <div class="what fw-semibold"><a href="{{ url_for('work_orders.detail', work_order_id=v.work_order_id) }}">{{ v.title }}</a></div>
+            <div class="when">{{ v.scheduled_start|dt }} · {{ v.customer_name }}</div>
+            <div class="when text-truncate">{{ v.service_address }}</div>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ empty_state('calendar', 'Nothing scheduled') }}{% endif %}
+    </div>
+    <div class="ff-card">
+      <div class="ff-card-header"><h2>Recent updates</h2></div>
+      {% if activity %}
+      <ul class="ff-feed">
+        {% for a in activity %}
+        <li><div class="mw-0">
+          <div class="what"><a href="{{ url_for('work_orders.detail', work_order_id=a.work_order_id) }}" class="fw-semibold">{{ a.wo_number }}</a> → {{ status_badge(a.new_status) }}</div>
+          <div class="when">{{ a.changed_at|ago }} · {{ a.changed_by }}</div>
+        </div></li>
+        {% endfor %}
+      </ul>
+      {% else %}{{ empty_state('activity', 'No updates yet') }}{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

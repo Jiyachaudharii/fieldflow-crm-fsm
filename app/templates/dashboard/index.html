@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import kpi, status_badge, priority_badge, avatar, empty_state %}
+{% block title %}Dashboard{% endblock %}
+{% block page_sub %}<p class="ff-page-sub">{{ now.strftime('%A, %B %d').replace(' 0', ' ') }} · Live figures from the Oracle database</p>{% endblock %}
+{% block actions %}
+  <a href="{{ url_for('requests.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i>New request</a>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3">{{ kpi('Customers', stats.total_customers, 'building', 'blue', 'Active accounts', url_for('customers.index')) }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Open service requests', stats.open_requests, 'inbox', 'amber', (attention|length ~ ' waiting for a work order') if attention else 'All have work orders', url_for('requests.index')) }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Pending work orders', stats.pending_work_orders, 'clipboard-pulse', 'violet', stats.total_work_orders ~ ' total · ' ~ stats.completed_work_orders ~ ' completed', url_for('work_orders.index')) }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Available technicians', stats.available_technicians ~ ' / ' ~ stats.active_technicians, 'person-check', 'teal', stats.upcoming_appointments ~ ' upcoming visits', url_for('technicians.index')) }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Revenue this month', stats.revenue_this_month|money, 'cash-stack', 'green', 'Last month: ' ~ stats.revenue_last_month|money) }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Completion rate', (stats.completion_rate or 0) ~ '%', 'check2-circle', 'green', 'Completed / non-cancelled orders') }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Avg. customer rating', (stats.avg_rating or '-') ~ ' / 5', 'star', 'amber', 'From completed jobs') }}</div>
+  <div class="col-6 col-xl-3">{{ kpi('Completed work orders', stats.completed_work_orders, 'trophy', 'slate', 'All time', url_for('history.index')) }}</div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-8">
+    <div class="ff-card h-100">
+      <div class="ff-card-header"><h2>Monthly service revenue</h2><span class="small text-muted">Last 6 months · from SERVICE_HISTORY</span></div>
+      <div class="ff-card-body"><div class="chart-box"><canvas id="revenueChart" aria-label="Monthly revenue chart"></canvas></div></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="ff-card h-100">
+      <div class="ff-card-header"><h2>Work orders by status</h2></div>
+      <div class="ff-card-body"><div class="chart-box"><canvas id="statusChart" aria-label="Work order status chart"></canvas></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-5">
+    <div class="ff-card h-100">
+      <div class="ff-card-header"><h2>Technician workload</h2><a href="{{ url_for('technicians.index') }}" class="small">View team</a></div>
+      <div class="ff-card-body"><div class="chart-box"><canvas id="workloadChart" aria-label="Technician workload chart"></canvas></div></div>
+    </div>
+  </div>
+  <div class="col-lg-7">
+    <div class="ff-card h-100">
+      <div class="ff-card-header">
+        <h2><i class="bi bi-exclamation-diamond text-danger me-1"></i>Needs attention</h2>
+        <span class="small text-muted">Open requests without a work order</span>
+      </div>
+      {% if attention %}
+      <div class="table-responsive">
+        <table class="table ff-table">
+          <thead><tr><th>Request</th><th>Customer</th><th>Priority</th><th>Waiting</th></tr></thead>
+          <tbody>
+          {% for r in attention %}
+            <tr data-href="{{ url_for('requests.detail', request_id=r.request_id) }}">
+              <td><div class="cell-title">{{ r.title }}</div><div class="cell-sub">SR-{{ r.request_id }}</div></td>
+              <td>{{ r.customer_name }}</td>
+              <td>{{ priority_badge(r.priority) }}</td>
+              <td class="text-muted small">{{ r.created_at|ago }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ empty_state('check2-all', 'All caught up', 'Every open request has a work order.') }}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="ff-card h-100">
+      <div class="ff-card-header"><h2>Upcoming visits</h2><a href="{{ url_for('appointments.index') }}" class="small">Open schedule</a></div>
+      {% if visits %}
+      <div class="table-responsive">
+        <table class="table ff-table">
+          <thead><tr><th>When</th><th>Job</th><th>Technician</th></tr></thead>
+          <tbody>
+          {% for v in visits %}
+            <tr data-href="{{ url_for('work_orders.detail', work_order_id=v.work_order_id) }}">
+              <td class="text-nowrap"><div class="cell-title">{{ v.scheduled_start|d }}</div><div class="cell-sub">{{ v.scheduled_start|time_only }} – {{ v.scheduled_end|time_only }}</div></td>
+              <td><div class="cell-title">{{ v.title }}</div><div class="cell-sub">{{ v.wo_number }} · {{ v.customer_name }}</div></td>
+              <td><div class="d-flex align-items-center gap-2">{{ avatar(v.technician_name, 'sm') }}<span>{{ v.technician_name }}</span></div></td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ empty_state('calendar-x', 'No upcoming visits', 'Schedule a visit from a work order.') }}
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="ff-card h-100">
+      <div class="ff-card-header"><h2>Recent activity</h2><span class="small text-muted">From STATUS_AUDIT</span></div>
+      {% if activity %}
+      <ul class="ff-feed">
+        {% for a in activity %}
+        <li>
+          {{ avatar(a.changed_by_name, 'sm') }}
+          <div class="mw-0">
+            <div class="what"><a href="{{ url_for('work_orders.detail', work_order_id=a.work_order_id) }}" class="fw-semibold">{{ a.wo_number }}</a>
+              {% if a.old_status %}{{ status_badge(a.old_status) }} <i class="bi bi-arrow-right text-muted small"></i>{% else %}created as{% endif %} {{ status_badge(a.new_status) }}</div>
+            <div class="when text-truncate">{{ a.customer_name }} · {{ a.changed_by_name }} · {{ a.changed_at|ago }}</div>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+        {{ empty_state('activity', 'No activity yet') }}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script type="application/json" id="chart-data">{{ chart_data|tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chartjs/chart.umd.min.js') }}"></script>
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+{% endblock %}

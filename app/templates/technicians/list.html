@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import status_badge, avatar, empty_state, csrf %}
+{% block title %}Technicians{% endblock %}
+{% block page_sub %}<p class="ff-page-sub">Field team, availability and workload (from view <code>v_technician_workload</code>)</p>{% endblock %}
+{% block actions %}{% if current_user.role == 'ADMIN' %}<a href="{{ url_for('technicians.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i>Register technician</a>{% endif %}{% endblock %}
+
+{% block content %}
+{% if technicians %}
+<div class="row g-3">
+  {% for t in technicians %}
+  <div class="col-md-6 col-xl-4">
+    <div class="ff-card h-100 d-flex flex-column {{ 'opacity-50' if t.is_active != 'Y' }}">
+      <div class="ff-card-body flex-grow-1">
+        <div class="d-flex align-items-start gap-3 mb-3">
+          {{ avatar(t.full_name, 'lg') }}
+          <div class="mw-0 flex-grow-1">
+            <a href="{{ url_for('technicians.detail', technician_id=t.technician_id) }}" class="fw-bold fs-6 text-reset d-block text-truncate">{{ t.full_name }}</a>
+            <div class="small text-muted text-truncate">{{ t.specialization }}</div>
+            <div class="mt-1 d-flex gap-1 flex-wrap">{{ status_badge(t.availability) }}<span class="ff-badge no-dot s-closed">{{ t.skill_level|label }}</span>{% if t.is_active != 'Y' %}<span class="ff-badge no-dot s-cancelled">Inactive</span>{% endif %}</div>
+          </div>
+        </div>
+        <div class="row text-center g-0 mb-3">
+          <div class="col"><div class="fw-bold fs-5 tabular">{{ t.open_jobs }}</div><div class="small text-muted">Open</div></div>
+          <div class="col border-start"><div class="fw-bold fs-5 tabular">{{ t.completed_jobs }}</div><div class="small text-muted">Completed</div></div>
+          <div class="col border-start"><div class="fw-bold fs-5 tabular">{{ t.revenue|money }}</div><div class="small text-muted">Billed</div></div>
+        </div>
+        <div class="d-flex justify-content-between small mb-1"><span class="text-muted">Completion rate</span><span class="fw-semibold">{{ t.completion_rate or 0 }}%</span></div>
+        <div class="ff-progress green"><span style="width: {{ t.completion_rate or 0 }}%"></span></div>
+      </div>
+      <div class="ff-card-footer d-flex gap-2 align-items-center">
+        <form method="post" action="{{ url_for('technicians.set_availability', technician_id=t.technician_id) }}" class="flex-grow-1">
+          {{ csrf() }}
+          <select class="form-select form-select-sm" name="availability" data-autosubmit aria-label="Availability for {{ t.full_name }}">
+            {% for a in availability %}<option value="{{ a }}" {{ 'selected' if t.availability == a }}>{{ a|label }}</option>{% endfor %}
+          </select>
+        </form>
+        <a href="{{ url_for('technicians.detail', technician_id=t.technician_id) }}" class="btn btn-light btn-sm">View</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+  <div class="ff-card">{{ empty_state('person-badge', 'No technicians yet', 'Register your first field technician.', url_for('technicians.create') if current_user.role == 'ADMIN' else none, 'Register technician') }}</div>
+{% endif %}
+{% endblock %}

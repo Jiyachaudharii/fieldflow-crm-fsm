@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · FieldFlow</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+<div class="ff-auth">
+  <section class="ff-auth-hero">
+    <div class="ff-brand p-0">
+      <span class="ff-logo"><i class="bi bi-lightning-charge-fill"></i></span>
+      <span>FieldFlow<small>CRM &amp; Field Service</small></span>
+    </div>
+    <div>
+      <h1>Every customer, request and job in one place.</h1>
+      <p class="mb-4">FieldFlow helps small service businesses go from "the customer called" to "the job is done and billed" without spreadsheets, email chains or phone tag.</p>
+      <div class="ff-auth-feature"><i class="bi bi-inbox"></i><div><strong class="text-white">Capture requests</strong><br>Log problems against customer records with priority and history.</div></div>
+      <div class="ff-auth-feature"><i class="bi bi-calendar2-check"></i><div><strong class="text-white">Dispatch with confidence</strong><br>Assign technicians and schedule visits. Double-booking is blocked by the database.</div></div>
+      <div class="ff-auth-feature"><i class="bi bi-graph-up-arrow"></i><div><strong class="text-white">See the business</strong><br>Live workload, completion rate and revenue, straight from Oracle.</div></div>
+    </div>
+    <div class="small text-white-50">Oracle Database · PL/SQL · Python Flask</div>
+  </section>
+
+  <section class="ff-auth-form">
+    <div class="inner">
+      <h2 class="fw-bold mb-1" style="letter-spacing:-.02em">Sign in</h2>
+      <p class="text-muted mb-4">Welcome back. Enter your work email to continue.</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="ff-flash alert-{{ category }} mb-3" role="alert"><span>{{ message }}</span></div>
+        {% endfor %}
+      {% endwith %}
+
+      <form method="post" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label class="form-label" for="email">Email</label>
+          <input type="email" class="form-control form-control-lg" id="email" name="email" value="{{ email }}" autocomplete="username" required autofocus>
+        </div>
+        <div class="mb-4">
+          <label class="form-label" for="password">Password</label>
+          <input type="password" class="form-control form-control-lg" id="password" name="password" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg w-100">Sign in</button>
+      </form>
+
+      <div class="ff-demo-box mt-4">
+        <div class="fw-semibold mb-2"><i class="bi bi-info-circle me-1"></i>Demo accounts (sample data)</div>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-light btn-sm" data-demo-email="admin@fieldflow.demo" data-demo-password="FieldFlow2026!">Admin</button>
+          <button type="button" class="btn btn-light btn-sm" data-demo-email="dispatch@fieldflow.demo" data-demo-password="FieldFlow2026!">Dispatcher</button>
+          <button type="button" class="btn btn-light btn-sm" data-demo-email="tech@fieldflow.demo" data-demo-password="FieldFlow2026!">Technician</button>
+        </div>
+        <div class="text-muted mt-2">Password for all demo users: <code>FieldFlow2026!</code></div>
+      </div>
+    </div>
+  </section>
+</div>
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

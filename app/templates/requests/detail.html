@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import status_badge, priority_badge, post_button, csrf, empty_state %}
+{% block title %}{{ sr.title }}{% endblock %}
+{% block breadcrumb %}<div class="ff-breadcrumb"><a href="{{ url_for('requests.index') }}">Service Requests</a> / SR-{{ sr.request_id }}</div>{% endblock %}
+{% block page_sub %}<p class="ff-page-sub d-flex flex-wrap gap-2 align-items-center">{{ status_badge(sr.status) }} {{ priority_badge(sr.priority) }} <span>Opened {{ sr.created_at|ago }} via {{ sr.channel|label }}</span></p>{% endblock %}
+{% block actions %}
+  {% if sr.status in ('OPEN', 'IN_PROGRESS') %}<a href="{{ url_for('requests.edit', request_id=sr.request_id) }}" class="btn btn-light"><i class="bi bi-pencil"></i>Edit</a>{% endif %}
+  {% if sr.status == 'OPEN' %}{{ post_button(url_for('requests.cancel', request_id=sr.request_id), 'Cancel request', 'x-circle', 'btn-light', confirm='Cancel this service request?') }}{% endif %}
+  {% if sr.status == 'RESOLVED' %}{{ post_button(url_for('requests.close', request_id=sr.request_id), 'Close request', 'archive', 'btn-primary') }}{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="ff-card mb-3">
+      <div class="ff-card-header"><h2>Problem description</h2></div>
+      <div class="ff-card-body"><p class="mb-0" style="white-space:pre-line">{{ sr.description }}</p></div>
+    </div>
+
+    {% if sr.status == 'OPEN' %}
+    <div class="ff-card mb-3 border-primary">
+      <div class="ff-card-header"><h2><i class="bi bi-clipboard-plus text-primary me-1"></i>Create work order</h2><span class="small text-muted">Calls <code>sp_create_work_order</code></span></div>
+      <form method="post" action="{{ url_for('requests.create_work_order', request_id=sr.request_id) }}" class="ff-card-body">
+        {{ csrf() }}
+        <div class="row g-2 align-items-end">
+          <div class="col-sm-6"><label class="form-label required" for="estimated_cost">Estimated cost ($)</label>
+            <input type="number" class="form-control" id="estimated_cost" name="estimated_cost" min="0" step="10" value="0" required></div>
+          <div class="col-sm-6 d-grid"><button class="btn btn-primary" type="submit">Convert to work order<i class="bi bi-arrow-right ms-1 me-0"></i></button></div>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+
+    <div class="ff-card">
+      <div class="ff-card-header"><h2>Work orders</h2></div>
+      {% if work_orders %}
+      <div class="table-responsive">
+        <table class="table ff-table">
+          <thead><tr><th>Work order</th><th>Status</th><th>Technician</th><th class="text-end">Estimate</th><th>Created</th></tr></thead>
+          <tbody>
+          {% for w in work_orders %}
+            <tr data-href="{{ url_for('work_orders.detail', work_order_id=w.work_order_id) }}">
+              <td class="cell-title">{{ w.wo_number }}</td>
+              <td>{{ status_badge(w.status) }}</td>
+              <td>{{ w.technician_name or '—' }}</td>
+              <td class="text-end tabular">{{ w.estimated_cost|money }}</td>
+              <td class="small text-muted">{{ w.created_at|d }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        {{ empty_state('clipboard', 'No work order yet', 'Convert this request to dispatch a technician.') }}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="ff-card">
+      <div class="ff-card-header"><h2>Customer</h2><a href="{{ url_for('customers.detail', customer_id=sr.customer_id) }}" class="small">View profile</a></div>
+      <div class="ff-card-body">
+        <dl class="ff-dl">
+          <dt>Customer</dt><dd>{{ sr.customer_name }}</dd>
+          <dt>Contact</dt><dd>{{ sr.contact_name or '—' }}</dd>
+          <dt>Phone</dt><dd>{{ sr.customer_phone }}</dd>
+          <dt>Logged by</dt><dd>{{ sr.created_by_name or '—' }}</dd>
+          <dt>Opened</dt><dd>{{ sr.created_at|dt }}</dd>
+          {% if sr.resolved_at %}<dt>Resolved</dt><dd>{{ sr.resolved_at|dt }}</dd>{% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import pagination, empty_state, csrf %}
+{% block title %}Interactions{% endblock %}
+{% block page_sub %}<p class="ff-page-sub">Every call, email, meeting and site visit with customers</p>{% endblock %}
+{% block actions %}<button class="btn btn-primary" data-bs-toggle="collapse" data-bs-target="#newInteraction"><i class="bi bi-plus-lg"></i>Log interaction</button>{% endblock %}
+
+{% block content %}
+<div class="collapse mb-3" id="newInteraction">
+  <form method="post" action="{{ url_for('interactions.create') }}" class="ff-card ff-card-body">
+    {{ csrf() }}
+    <div class="row g-3 align-items-end">
+      <div class="col-md-4"><label class="form-label required" for="customer_id">Customer</label>
+        <select class="form-select" id="customer_id" name="customer_id" required>
+          <option value="">Select a customer...</option>
+          {% for c in customers %}<option value="{{ c.customer_id }}">{{ c.customer_name }} ({{ c.city }})</option>{% endfor %}
+        </select></div>
+      <div class="col-md-2"><label class="form-label" for="interaction_type">Type</label>
+        <select class="form-select" id="interaction_type" name="interaction_type">
+          {% for t in types %}<option value="{{ t }}">{{ t|label }}</option>{% endfor %}
+        </select></div>
+      <div class="col-md-6"><label class="form-label required" for="subject">Subject</label>
+        <input class="form-control" id="subject" name="subject" maxlength="200" required></div>
+      <div class="col-md-10"><textarea class="form-control" name="notes" rows="2" maxlength="2000" placeholder="Notes (optional)" aria-label="Notes"></textarea></div>
+      <div class="col-md-2 d-grid"><button class="btn btn-primary" type="submit">Save</button></div>
+    </div>
+  </form>
+</div>
+
+<div class="ff-card">
+  <div class="ff-card-header">
+    <form class="ff-filterbar" method="get">
+      <div class="ff-search"><i class="bi bi-search"></i><input class="form-control" type="search" name="q" value="{{ q }}" placeholder="Search customer or subject" aria-label="Search"></div>
+      <select class="form-select" name="type" data-autosubmit aria-label="Type">
+        <option value="">All types</option>
+        {% for t in types %}<option value="{{ t }}" {{ 'selected' if itype == t }}>{{ t|label }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-light" type="submit">Search</button>
+    </form>
+  </div>
+  {% if page.items %}
+  <div class="table-responsive">
+    <table class="table ff-table">
+      <thead><tr><th>When</th><th>Customer</th><th>Type</th><th>Subject</th><th>Logged by</th></tr></thead>
+      <tbody>
+      {% for i in page.items %}
+        <tr data-href="{{ url_for('customers.detail', customer_id=i.customer_id) }}#interactions">
+          <td class="small text-nowrap">{{ i.interaction_at|dt }}</td>
+          <td class="cell-title">{{ i.customer_name }}</td>
+          <td>{{ i.interaction_type|label }}</td>
+          <td><div>{{ i.subject }}</div>{% if i.notes %}<div class="cell-sub text-truncate" style="max-width:380px">{{ i.notes }}</div>{% endif %}</td>
+          <td class="small">{{ i.user_name }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="ff-card-footer">{{ pagination(page, 'interactions.index', {'q': q, 'type': itype}) }}</div>
+  {% else %}
+    {{ empty_state('chat-left-text', 'No interactions found') }}
+  {% endif %}
+</div>
+{% endblock %}

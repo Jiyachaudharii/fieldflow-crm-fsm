@@ -1,0 +1,19 @@
+{% from "partials/_ui.html" import field, textarea, select %}
+<div class="ff-card-body">
+  <div class="small-caps mb-3">Account</div>
+  <div class="row g-3 mb-4">
+    {{ field('customer_name', 'Customer / business name', form, errors, required=true, col='col-md-8') }}
+    {{ select('customer_type', 'Type', opts(types), form, errors, required=true, col='col-md-4') }}
+    {{ field('contact_name', 'Primary contact', form, errors, col='col-md-4') }}
+    {{ field('email', 'Email', form, errors, type='email', col='col-md-4') }}
+    {{ field('phone', 'Phone', form, errors, type='tel', required=true, placeholder='(201) 555-0100', col='col-md-4') }}
+  </div>
+  <div class="small-caps mb-3">Service address</div>
+  <div class="row g-3 mb-4">
+    {{ field('address_line', 'Street address', form, errors, required=true, col='col-12') }}
+    {{ field('city', 'City', form, errors, required=true, col='col-md-6') }}
+    {{ field('state_code', 'State', form, errors, required=true, placeholder='NJ', attrs='maxlength=2', col='col-md-2') }}
+    {{ field('postal_code', 'ZIP code', form, errors, required=true, placeholder='07601', col='col-md-4') }}
+  </div>
+  {{ textarea('notes', 'Notes', form, errors, rows=3, placeholder='Access instructions, preferences, contract details...') }}
+</div>

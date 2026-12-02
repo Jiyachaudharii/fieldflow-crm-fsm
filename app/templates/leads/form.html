@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import field, textarea, select, csrf %}
+{% block title %}{{ 'Edit lead' if lead else 'New lead' }}{% endblock %}
+{% block breadcrumb %}<div class="ff-breadcrumb"><a href="{{ url_for('leads.index') }}">Leads</a></div>{% endblock %}
+
+{% block content %}
+<form method="post" class="ff-card" style="max-width: 860px" novalidate>
+  {{ csrf() }}
+  <div class="ff-card-body">
+    <div class="row g-3">
+      {{ field('contact_name', 'Contact name', form, errors, required=true, col='col-md-6') }}
+      {{ field('company_name', 'Company', form, errors, help='Leave blank for residential leads.', col='col-md-6') }}
+      {{ field('email', 'Email', form, errors, type='email', col='col-md-6') }}
+      {{ field('phone', 'Phone', form, errors, type='tel', help='Email or phone is required.', col='col-md-6') }}
+      {{ select('source', 'Source', opts(sources), form, errors, required=true, blank='Select...', col='col-md-4') }}
+      {{ select('status', 'Stage', opts(statuses), form, errors, required=true, col='col-md-4') }}
+      {{ field('estimated_value', 'Estimated value ($)', form, errors, type='number', attrs='min=0 step=50', col='col-md-4') }}
+      {{ select('owner_user_id', 'Owner', row_opts(owners, 'user_id', 'full_name'), form, errors, blank='Unassigned', col='col-md-6') }}
+      {{ textarea('notes', 'Notes', form, errors, rows=3, col='col-12') }}
+    </div>
+  </div>
+  <div class="ff-card-footer d-flex gap-2 justify-content-end">
+    <a href="{{ url_for('leads.index') }}" class="btn btn-light">Cancel</a>
+    <button type="submit" class="btn btn-primary">{{ 'Save lead' if lead else 'Add lead' }}</button>
+  </div>
+</form>
+{% endblock %}

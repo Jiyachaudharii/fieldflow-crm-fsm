@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import avatar %}
+{% block title %}Users{% endblock %}
+{% block page_sub %}<p class="ff-page-sub">Who can sign in, and what they can do</p>{% endblock %}
+{% block actions %}
+  <a href="{{ url_for('technicians.create') }}" class="btn btn-light"><i class="bi bi-person-badge"></i>Add technician</a>
+  <a href="{{ url_for('users.create') }}" class="btn btn-primary"><i class="bi bi-plus-lg"></i>Add office user</a>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3 small">
+  <div class="col-md-4"><div class="ff-card ff-card-body"><span class="ff-badge no-dot s-assigned mb-2">Admin</span><div class="text-muted">Full access, including user management and deleting customers.</div></div></div>
+  <div class="col-md-4"><div class="ff-card ff-card-body"><span class="ff-badge no-dot s-open mb-2">Dispatcher</span><div class="text-muted">Manages customers, leads, requests, work orders, technicians and the schedule.</div></div></div>
+  <div class="col-md-4"><div class="ff-card ff-card-body"><span class="ff-badge no-dot s-in_progress mb-2">Technician</span><div class="text-muted">Sees only their own jobs and visits, updates job status and completes work.</div></div></div>
+</div>
+<div class="ff-card">
+  <div class="table-responsive">
+    <table class="table ff-table">
+      <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Created</th><th></th></tr></thead>
+      <tbody>
+      {% for u in users %}
+        <tr>
+          <td><div class="d-flex align-items-center gap-2">{{ avatar(u.full_name, 'sm') }}<div><div class="cell-title">{{ u.full_name }}{% if u.user_id == current_user.user_id %} <span class="small text-muted">(you)</span>{% endif %}</div><div class="cell-sub">{{ u.email }}</div></div></div></td>
+          <td><span class="ff-badge no-dot {{ {'ADMIN': 's-assigned', 'DISPATCHER': 's-open', 'TECHNICIAN': 's-in_progress'}[u.user_role] }}">{{ u.user_role|label }}</span></td>
+          <td>{% if u.is_active == 'Y' %}<span class="ff-badge s-available">Active</span>{% else %}<span class="ff-badge s-cancelled">Inactive</span>{% endif %}</td>
+          <td class="small">{{ u.last_login_at|ago if u.last_login_at else 'Never' }}</td>
+          <td class="small text-muted">{{ u.created_at|d }}</td>
+          <td class="text-end"><a href="{{ url_for('users.edit', user_id=u.user_id) }}" class="btn btn-light btn-sm">Edit</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

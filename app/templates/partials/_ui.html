@@ -1,0 +1,111 @@
+{# Reusable UI components #}
+
+{% macro status_badge(value) -%}
+  {%- if value -%}<span class="ff-badge s-{{ value|lower }}">{{ value|label }}</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro priority_badge(value) -%}
+  {%- if value -%}<span class="ff-badge p-{{ value|lower }}">{{ value|label }}</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro avatar(name, size="") -%}
+  <span class="ff-avatar {{ size }}" aria-hidden="true">{{ name|initials }}</span>
+{%- endmacro %}
+
+{% macro val(form, name) -%}
+  {%- set v = form.get(name) if form else none -%}{{ '' if v is none else v }}
+{%- endmacro %}
+
+{% macro field(name, label, form, errors, type="text", required=false, placeholder="", help="", attrs="", col="") -%}
+<div class="{{ col }}">
+  <label class="form-label {{ 'required' if required }}" for="{{ name }}">{{ label }}</label>
+  <input type="{{ type }}" class="form-control {{ 'is-invalid' if errors and errors.get(name) }}" id="{{ name }}" name="{{ name }}"
+         value="{{ val(form, name) }}" placeholder="{{ placeholder }}" {{ 'required' if required }} {{ attrs|safe }}>
+  {% if errors and errors.get(name) %}<div class="invalid-feedback">{{ errors[name] }}</div>
+  {% elif help %}<div class="form-text">{{ help }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro textarea(name, label, form, errors, rows=3, required=false, placeholder="", help="", col="") -%}
+<div class="{{ col }}">
+  <label class="form-label {{ 'required' if required }}" for="{{ name }}">{{ label }}</label>
+  <textarea class="form-control {{ 'is-invalid' if errors and errors.get(name) }}" id="{{ name }}" name="{{ name }}"
+            rows="{{ rows }}" placeholder="{{ placeholder }}" {{ 'required' if required }}>{{ val(form, name) }}</textarea>
+  {% if errors and errors.get(name) %}<div class="invalid-feedback">{{ errors[name] }}</div>
+  {% elif help %}<div class="form-text">{{ help }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{# options: list of (value, label) tuples #}
+{% macro select(name, label, options, form, errors, required=false, blank=none, col="") -%}
+{% set current = val(form, name)|string %}
+<div class="{{ col }}">
+  <label class="form-label {{ 'required' if required }}" for="{{ name }}">{{ label }}</label>
+  <select class="form-select {{ 'is-invalid' if errors and errors.get(name) }}" id="{{ name }}" name="{{ name }}" {{ 'required' if required }}>
+    {% if blank is not none %}<option value="">{{ blank }}</option>{% endif %}
+    {% for value, text in options %}
+      <option value="{{ value }}" {{ 'selected' if current == value|string }}>{{ text }}</option>
+    {% endfor %}
+  </select>
+  {% if errors and errors.get(name) %}<div class="invalid-feedback">{{ errors[name] }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro choices(values) -%}{{ values|map('string')|list }}{%- endmacro %}
+
+{% macro empty_state(icon, title, text="", action_url=none, action_label=none) -%}
+<div class="ff-empty">
+  <div class="ff-icon-chip tone-slate"><i class="bi bi-{{ icon }}"></i></div>
+  <h3>{{ title }}</h3>
+  {% if text %}<p class="mb-3 small">{{ text }}</p>{% endif %}
+  {% if action_url %}<a href="{{ action_url }}" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg"></i>{{ action_label }}</a>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro kpi(label, value, icon, tone="blue", sub="", href=none) -%}
+{% set inner %}
+  <div class="ff-kpi-top">
+    <span class="ff-kpi-label">{{ label }}</span>
+    <span class="ff-icon-chip tone-{{ tone }}"><i class="bi bi-{{ icon }}"></i></span>
+  </div>
+  <div class="ff-kpi-value">{{ value }}</div>
+  {% if sub %}<div class="ff-kpi-sub">{{ sub }}</div>{% endif %}
+{% endset %}
+{% if href %}<a href="{{ href }}" class="ff-card ff-kpi d-block text-reset">{{ inner }}</a>
+{% else %}<div class="ff-card ff-kpi">{{ inner }}</div>{% endif %}
+{%- endmacro %}
+
+{% macro pagination(page, endpoint, args) -%}
+{% if page.total %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted">
+  <span>Showing {{ page.first_item }}-{{ page.last_item }} of {{ page.total }}</span>
+  {% if page.pages > 1 %}
+  <nav aria-label="Pagination">
+    <ul class="pagination pagination-sm mb-0">
+      <li class="page-item {{ 'disabled' if not page.has_prev }}">
+        <a class="page-link" href="{{ url_for(endpoint, page=page.page - 1, **args) }}">Previous</a></li>
+      {% for p in range(1, page.pages + 1) %}
+        {% if p == 1 or p == page.pages or (p - page.page)|abs <= 1 %}
+          <li class="page-item {{ 'active' if p == page.page }}"><a class="page-link" href="{{ url_for(endpoint, page=p, **args) }}">{{ p }}</a></li>
+        {% elif (p - page.page)|abs == 2 %}
+          <li class="page-item disabled"><span class="page-link">&hellip;</span></li>
+        {% endif %}
+      {% endfor %}
+      <li class="page-item {{ 'disabled' if not page.has_next }}">
+        <a class="page-link" href="{{ url_for(endpoint, page=page.page + 1, **args) }}">Next</a></li>
+    </ul>
+  </nav>
+  {% endif %}
+</div>
+{% endif %}
+{%- endmacro %}
+
+{% macro post_button(action, label, icon="", cls="btn-light btn-sm", confirm=none, hidden={}) -%}
+<form method="post" action="{{ action }}" class="d-inline" {% if confirm %}data-confirm="{{ confirm }}"{% endif %}>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% for k, v in hidden.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <button type="submit" class="btn {{ cls }}">{% if icon %}<i class="bi bi-{{ icon }}"></i>{% endif %}{{ label }}</button>
+</form>
+{%- endmacro %}
+
+{% macro csrf() -%}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{%- endmacro %}

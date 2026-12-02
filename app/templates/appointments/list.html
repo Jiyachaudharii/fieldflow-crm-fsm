@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import status_badge, priority_badge, avatar, empty_state, post_button %}
+{% set office = current_user.role in ('ADMIN', 'DISPATCHER') %}
+{% block title %}{{ 'Schedule' if office else 'My Schedule' }}{% endblock %}
+{% block page_sub %}<p class="ff-page-sub">{{ 'Dispatch board and visit list. Visits are booked from a work order.' if office else 'Your scheduled site visits' }}</p>{% endblock %}
+{% block actions %}
+  {% if office %}
+  <div class="ff-tabs">
+    <a href="{{ url_for('appointments.index', view='board') }}" class="{{ 'active' if view == 'board' }}"><i class="bi bi-grid-3x3-gap me-1"></i>Board</a>
+    <a href="{{ url_for('appointments.index', view='list') }}" class="{{ 'active' if view == 'list' }}"><i class="bi bi-list-ul me-1"></i>List</a>
+  </div>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+{% if view == 'board' %}
+  {% set prev_week = (week_start - timedelta(days=7)).isoformat() %}
+  {% set next_week = (week_start + timedelta(days=7)).isoformat() %}
+  <div class="ff-card">
+    <div class="ff-card-header">
+      <h2>{{ board.days[0]|d }} – {{ board.days[-1]|d }}</h2>
+      <div class="d-flex gap-2">
+        <a href="{{ url_for('appointments.index', view='board', start=prev_week) }}" class="btn btn-light btn-sm btn-icon" aria-label="Previous week"><i class="bi bi-chevron-left"></i></a>
+        <a href="{{ url_for('appointments.index', view='board') }}" class="btn btn-light btn-sm">Today</a>
+        <a href="{{ url_for('appointments.index', view='board', start=next_week) }}" class="btn btn-light btn-sm btn-icon" aria-label="Next week"><i class="bi bi-chevron-right"></i></a>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table ff-table ff-board mb-0">
+        <thead><tr><th>Technician</th>{% for day in board.days %}<th class="{{ 'text-primary' if day == now.date() }}">{{ day.strftime('%a %d').replace(' 0', ' ') }}</th>{% endfor %}</tr></thead>
+        <tbody>
+        {% for t in board.technicians %}
+          <tr>
+            <td><div class="d-flex align-items-center gap-2">{{ avatar(t.full_name, 'sm') }}<div class="mw-0"><div class="cell-title text-truncate">{{ t.full_name }}</div><div>{{ status_badge(t.availability) }}</div></div></div></td>
+            {% for day in board.days %}
+              <td class="{{ 'today' if day == now.date() }}">
+                {% for v in board.grid[t.technician_id][day] %}
+                  <a href="{{ url_for('work_orders.detail', work_order_id=v.work_order_id) }}" class="ff-visit {{ 'done' if v.status == 'COMPLETED' }}" title="{{ v.title }} · {{ v.customer_name }}">
+                    <span class="t">{{ v.scheduled_start|time_only }}–{{ v.scheduled_end|time_only }}</span><br>{{ v.customer_name }}
+                  </a>
+                {% endfor %}
+              </td>
+            {% endfor %}
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div class="ff-card-footer small text-muted"><span class="ff-visit d-inline-block py-0 px-2 me-1">Scheduled</span><span class="ff-visit done d-inline-block py-0 px-2 me-3">Completed</span>Click a visit to open its work order.</div>
+  </div>
+{% else %}
+  <div class="d-flex flex-wrap gap-2 mb-3">
+    <div class="ff-tabs">
+      {% for s, text in [('upcoming', 'Upcoming'), ('past', 'Past'), ('all', 'All')] %}
+        <a href="{{ url_for('appointments.index', view='list', scope=s, technician_id=technician_id if office else none) }}" class="{{ 'active' if scope == s }}">{{ text }}</a>
+      {% endfor %}
+    </div>
+    {% if office %}
+    <form method="get" class="ff-filterbar">
+      <input type="hidden" name="view" value="list"><input type="hidden" name="scope" value="{{ scope }}">
+      <select class="form-select" name="technician_id" data-autosubmit aria-label="Technician">
+        <option value="">All technicians</option>
+        {% for t in technicians %}<option value="{{ t.technician_id }}" {{ 'selected' if technician_id == t.technician_id }}>{{ t.full_name }}</option>{% endfor %}
+      </select>
+    </form>
+    {% endif %}
+  </div>
+  <div class="ff-card">
+    {% if appointments %}
+    <div class="table-responsive">
+      <table class="table ff-table">
+        <thead><tr><th>When</th><th>Job</th><th>Customer / address</th>{% if office %}<th>Technician</th>{% endif %}<th>Status</th>{% if office %}<th></th>{% endif %}</tr></thead>
+        <tbody>
+        {% for a in appointments %}
+          <tr>
+            <td class="text-nowrap"><div class="cell-title">{{ a.scheduled_start|d }}</div><div class="cell-sub">{{ a.scheduled_start|time_only }} – {{ a.scheduled_end|time_only }}</div></td>
+            <td><a href="{{ url_for('work_orders.detail', work_order_id=a.work_order_id) }}" class="cell-title">{{ a.title }}</a><div class="cell-sub">{{ a.wo_number }} · {{ priority_badge(a.priority) }}</div></td>
+            <td><div>{{ a.customer_name }}</div><div class="cell-sub">{{ a.service_address }}</div></td>
+            {% if office %}<td class="text-nowrap">{{ a.technician_name }}</td>{% endif %}
+            <td>{{ status_badge(a.status) }}</td>
+            {% if office %}
+            <td class="text-end text-nowrap">
+              {% if a.status == 'SCHEDULED' %}
+                <a href="{{ url_for('appointments.edit', appointment_id=a.appointment_id) }}" class="btn btn-light btn-sm">Reschedule</a>
+                {{ post_button(url_for('appointments.cancel', appointment_id=a.appointment_id), 'Cancel', '', 'btn-light btn-sm text-danger', confirm='Cancel this visit?') }}
+              {% endif %}
+            </td>
+            {% endif %}
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      {{ empty_state('calendar-x', 'No visits', 'Visits are scheduled from a work order once a technician is assigned.') }}
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

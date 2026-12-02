@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ code }} · FieldFlow</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="d-grid" style="min-height:100vh;place-items:center">
+  <div class="ff-card text-center p-5" style="max-width:460px">
+    <div class="ff-icon-chip tone-{{ 'rose' if code >= 500 else 'amber' }} mx-auto mb-3" style="width:52px;height:52px;font-size:1.4rem">
+      <i class="bi bi-{{ {403: 'shield-lock', 404: 'signpost-split', 503: 'database-x'}.get(code, 'exclamation-triangle') }}"></i>
+    </div>
+    <div class="small-caps mb-1">Error {{ code }}</div>
+    <h1 class="h4 fw-bold mb-2">{{ {403: 'Access denied', 404: 'Not found', 503: 'Database unavailable'}.get(code, 'Something went wrong') }}</h1>
+    <p class="text-muted mb-4">{{ message }}</p>
+    <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary"><i class="bi bi-arrow-left"></i>Back to dashboard</a>
+  </div>
+</body>
+</html>

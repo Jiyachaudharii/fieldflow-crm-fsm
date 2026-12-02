@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import status_badge, priority_badge, avatar, empty_state, kpi %}
+{% block title %}{{ tech.full_name }}{% endblock %}
+{% block breadcrumb %}<div class="ff-breadcrumb"><a href="{{ url_for('technicians.index') }}">Technicians</a></div>{% endblock %}
+{% block page_sub %}<p class="ff-page-sub d-flex gap-2 align-items-center flex-wrap">{{ status_badge(tech.availability) }} <span>{{ tech.specialization }} · {{ tech.skill_level|label }} · since {{ tech.hire_date|d }}</span></p>{% endblock %}
+{% block actions %}<a href="{{ url_for('technicians.edit', technician_id=tech.technician_id) }}" class="btn btn-light"><i class="bi bi-pencil"></i>Edit profile</a>{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-lg-3">{{ kpi('Open jobs', tech.open_jobs, 'clipboard-pulse', 'amber') }}</div>
+  <div class="col-6 col-lg-3">{{ kpi('Completed', tech.completed_jobs, 'check2-circle', 'green', (tech.completion_rate or 0) ~ '% completion rate') }}</div>
+  <div class="col-6 col-lg-3">{{ kpi('Revenue billed', tech.revenue|money, 'cash-stack', 'blue', (tech.total_hours or 0) ~ ' labor hours') }}</div>
+  <div class="col-6 col-lg-3">{{ kpi('Avg. rating', (tech.avg_rating or '-') ~ ' / 5', 'star', 'violet', tech.hourly_rate|money ~ '/hr rate') }}</div>
+</div>
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="ff-card">
+      <div class="ff-card-header"><h2>Assigned work</h2><a href="{{ url_for('work_orders.index', technician_id=tech.technician_id, status='ALL') }}" class="small">All jobs</a></div>
+      {% if open_jobs %}
+      <div class="table-responsive"><table class="table ff-table">
+        <thead><tr><th>Job</th><th>Priority</th><th>Status</th><th>Next visit</th></tr></thead>
+        <tbody>{% for j in open_jobs %}
+          <tr data-href="{{ url_for('work_orders.detail', work_order_id=j.work_order_id) }}">
+            <td><div class="cell-title">{{ j.title }}</div><div class="cell-sub">{{ j.wo_number }} · {{ j.customer_name }}</div></td>
+            <td>{{ priority_badge(j.priority) }}</td><td>{{ status_badge(j.status) }}</td>
+            <td class="small">{{ j.next_visit|dt if j.next_visit else '—' }}</td>
+          </tr>{% endfor %}</tbody>
+      </table></div>
+      {% else %}{{ empty_state('cup-hot', 'No open jobs') }}{% endif %}
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="ff-card mb-3">
+      <div class="ff-card-header"><h2>Upcoming visits</h2></div>
+      {% if visits %}
+      <ul class="ff-feed">{% for v in visits %}
+        <li><span class="ff-icon-chip tone-blue"><i class="bi bi-calendar-event"></i></span>
+          <div class="mw-0"><div class="what fw-semibold"><a href="{{ url_for('work_orders.detail', work_order_id=v.work_order_id) }}">{{ v.title }}</a></div>
+          <div class="when">{{ v.scheduled_start|dt }} – {{ v.scheduled_end|time_only }} · {{ v.customer_name }}</div></div></li>
+      {% endfor %}</ul>
+      {% else %}{{ empty_state('calendar', 'Nothing scheduled') }}{% endif %}
+    </div>
+    <div class="ff-card ff-card-body">
+      <dl class="ff-dl">
+        <dt>Email</dt><dd>{{ tech.email }}</dd>
+        <dt>Phone</dt><dd>{{ tech.phone or '—' }}</dd>
+        <dt>Account</dt><dd>{{ 'Active' if tech.is_active == 'Y' else 'Inactive' }}</dd>
+      </dl>
+    </div>
+  </div>
+</div>
+{% endblock %}

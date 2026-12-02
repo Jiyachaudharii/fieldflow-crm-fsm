@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "partials/_ui.html" import field, textarea, select, csrf %}
+{% block title %}{{ 'Edit request SR-' ~ sr.request_id if sr else 'New service request' }}{% endblock %}
+{% block breadcrumb %}<div class="ff-breadcrumb"><a href="{{ url_for('requests.index') }}">Service Requests</a></div>{% endblock %}
+
+{% block content %}
+<form method="post" class="ff-card" style="max-width: 860px" novalidate>
+  {{ csrf() }}
+  <div class="ff-card-body">
+    <div class="row g-3">
+      {% if sr %}
+        <div class="col-12"><label class="form-label">Customer</label><div class="form-control bg-light">{{ sr.customer_name }}</div></div>
+      {% else %}
+        {{ select('customer_id', 'Customer', row_opts(customers, 'customer_id', 'customer_name'), form, errors, required=true, blank='Select a customer...', col='col-md-8') }}
+        <div class="col-md-4 d-flex align-items-end"><a href="{{ url_for('customers.create') }}" class="btn btn-link px-0"><i class="bi bi-plus"></i>New customer</a></div>
+      {% endif %}
+      {{ field('title', 'Title', form, errors, required=true, placeholder='Short summary, e.g. "Printer jams on 2nd floor"', col='col-12') }}
+      {{ textarea('description', 'Problem description', form, errors, rows=4, required=true, placeholder='What is happening, since when, who is affected...', col='col-12') }}
+      {{ select('priority', 'Priority', opts(priorities), form, errors, required=true, col='col-md-6') }}
+      {{ select('channel', 'Received via', opts(channels), form, errors, required=true, col='col-md-6') }}
+    </div>
+  </div>
+  <div class="ff-card-footer d-flex gap-2 justify-content-end">
+    <a href="{{ url_for('requests.detail', request_id=sr.request_id) if sr else url_for('requests.index') }}" class="btn btn-light">Cancel</a>
+    <button type="submit" class="btn btn-primary">{{ 'Save changes' if sr else 'Log request' }}</button>
+  </div>
+</form>
+{% endblock %}
